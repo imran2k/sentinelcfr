@@ -1,20 +1,27 @@
-# Vector Store & Runtime Data
+# Generated at runtime
 data/chroma/
-data/sh17/
 
-# Environment & Secrets
+# Downloaded by scripts/download_models.py
+models/all-MiniLM-L6-v2/
+
+# Local settings and secrets
 .env
 
-# Python Bytecode & Test Caches
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
+.ruff_cache/
+.venv/
+venv/
 
-# Logs & Temporary Files
-*.tmp
+# Ultralytics output folders
+runs/
+
+# Logs and temporary files
 *.log
+*.tmp
 
-# IDE & Editor Directories
+# Editors
 .vscode/
 .idea/

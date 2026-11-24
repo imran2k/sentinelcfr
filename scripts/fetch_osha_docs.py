@@ -1,6 +1,5 @@
-import os
-import sys
 import argparse
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -153,8 +152,9 @@ Examples:
     if new_pdfs_added > 0:
         print(f"\n[INGEST] {new_pdfs_added} new PDF(s) added. Triggering ChromaDB ingestion...")
         from app import rag
-        total_chunks = rag.ingest(str(docs_dir))
-        print(f"[OK] Vector store updated. Total indexed chunks: {rag.COL.count()} (processed: {total_chunks}).")
+        total_chunks = rag.ingest(Path(docs_dir))
+        print(f"[OK] Vector store updated. Total indexed chunks: {rag.get_collection().count()} "
+              f"(processed: {total_chunks}).")
     else:
         print("\n[INFO] No new PDFs were added; skipping vector re-ingestion.")
 
