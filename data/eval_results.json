@@ -1,134 +1,270 @@
 {
-  "total_queries": 10,
-  "retrieval_hits": 9,
-  "retrieval_precision": 0.9,
-  "retrieval_precision_pct": 90.0,
-  "citation_evaluated_count": 2,
-  "citation_hits": 2,
-  "citation_rate": 1.0,
-  "citation_rate_pct": 100.0,
+  "date": "2026-11-24",
+  "embedding_model": "all-MiniLM-L6-v2",
+  "chunks_indexed": 1005,
+  "k": 4,
+  "retrieval": {
+    "overall": {
+      "questions": 20,
+      "hit@1": 0.65,
+      "hit@4": 0.8,
+      "mrr": 0.725
+    },
+    "named": {
+      "questions": 10,
+      "hit@1": 0.7,
+      "hit@4": 1.0,
+      "mrr": 0.85
+    },
+    "paraphrased": {
+      "questions": 10,
+      "hit@1": 0.6,
+      "hit@4": 0.6,
+      "mrr": 0.6
+    }
+  },
+  "answers": null,
   "retrieval_details": [
     {
       "query": "What are the OSHA requirements for industrial protective helmets and head protection under 1910.135?",
+      "style": "named",
       "expected_standard": "1910.135",
-      "retrieved_sources": [
-        "OSHA3151.pdf",
-        "29_CFR_1926.100.pdf",
-        "29_CFR_1910.135_head_protection.pdf",
-        "OSHA3151.pdf"
-      ],
-      "hit": true
+      "rank": 2,
+      "retrieved": [
+        "29_CFR_1926.100.pdf p.1",
+        "OSHA3151.pdf p.6",
+        "29_CFR_1910.135_head_protection.pdf p.1",
+        "29_CFR_1910.135_head_protection.pdf p.1"
+      ]
     },
     {
       "query": "What eye and face protection standards apply to flying particle hazards under 1910.133?",
+      "style": "named",
       "expected_standard": "1910.133",
-      "retrieved_sources": [
-        "OSHA3151.pdf",
-        "29_CFR_1910.133_eye_face.pdf",
-        "29_CFR_1910.133_eye_face.pdf",
-        "29_CFR_1910.133_eye_face.pdf"
-      ],
-      "hit": true
+      "rank": 2,
+      "retrieved": [
+        "OSHA3151.pdf p.6",
+        "29_CFR_1910.133_eye_face.pdf p.3",
+        "29_CFR_1910.133_eye_face.pdf p.1",
+        "29_CFR_1910.133_eye_face.pdf p.4"
+      ]
     },
     {
       "query": "What standards govern protective footwear and safety shoes under 1910.136?",
+      "style": "named",
       "expected_standard": "1910.136",
-      "retrieved_sources": [
-        "29_CFR_1910.136_foot.pdf",
-        "29_CFR_1910.136_foot.pdf",
-        "OSHA3151.pdf",
-        "OSHA3151.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.136_foot.pdf p.1",
+        "OSHA3151.pdf p.21",
+        "29_CFR_1910.136_foot.pdf p.1",
+        "OSHA3151.pdf p.22"
+      ]
     },
     {
       "query": "What are the OSHA requirements for written respiratory protection programs under 1910.134?",
+      "style": "named",
       "expected_standard": "1910.134",
-      "retrieved_sources": [
-        "OSHA3151.pdf",
-        "OSHA3132.pdf",
-        "OSHA3151.pdf",
-        "29_CFR_1910.134.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "OSHA3151.pdf p.42",
+        "OSHA3132.pdf p.2",
+        "29_CFR_1910.134.pdf p.6",
+        "29_CFR_1910.134.pdf p.17"
+      ]
     },
     {
       "query": "What are the entry permit procedures for permit-required confined spaces under 1910.146?",
+      "style": "named",
       "expected_standard": "1910.146",
-      "retrieved_sources": [
-        "29_CFR_1910.146.pdf",
-        "29_CFR_1910.146.pdf",
-        "29_CFR_1910.146.pdf",
-        "29_CFR_1910.146.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.146.pdf p.26",
+        "29_CFR_1910.146.pdf p.27",
+        "29_CFR_1910.146.pdf p.17",
+        "29_CFR_1910.146.pdf p.21"
+      ]
     },
     {
       "query": "What procedures govern the control of hazardous energy and lockout/tagout under 1910.147?",
+      "style": "named",
       "expected_standard": "1910.147",
-      "retrieved_sources": [
-        "29_CFR_1910.147.pdf",
-        "29_CFR_1910.147.pdf",
-        "29_CFR_1910.147.pdf",
-        "29_CFR_1910.147.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.147.pdf p.12",
+        "29_CFR_1910.147.pdf p.4",
+        "29_CFR_1910.147.pdf p.11",
+        "29_CFR_1910.147.pdf p.4"
+      ]
     },
     {
       "query": "What safety procedures are required for process safety management of highly hazardous chemicals under 1910.119?",
+      "style": "named",
       "expected_standard": "1910.119",
-      "retrieved_sources": [
-        "29_CFR_1910.119.pdf",
-        "29_CFR_1910.119.pdf",
-        "29_CFR_1910.119.pdf",
-        "OSHA3132.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.119.pdf p.21",
+        "29_CFR_1910.119.pdf p.3",
+        "29_CFR_1910.119.pdf p.18",
+        "29_CFR_1910.119.pdf p.30"
+      ]
     },
     {
       "query": "What are the head protection and protective helmet requirements in construction under 1926.100?",
+      "style": "named",
       "expected_standard": "1926.100",
-      "retrieved_sources": [
-        "OSHA3151.pdf",
-        "OSHA3151.pdf",
-        "OSHA3151.pdf",
-        "29_CFR_1926.100.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "OSHA3151.pdf p.45",
+        "OSHA3151.pdf p.6",
+        "OSHA3151.pdf p.6",
+        "29_CFR_1910.135_head_protection.pdf p.1"
+      ]
     },
     {
       "query": "What are the general requirements for employer PPE hazard assessment and provision under 1910.132?",
+      "style": "named",
       "expected_standard": "1910.132",
-      "retrieved_sources": [
-        "OSHA3151.pdf",
-        "29_CFR_1910.132_general_PPE_requirements.pdf",
-        "OSHA3151.pdf",
-        "OSHA3151.pdf"
-      ],
-      "hit": true
+      "rank": 1,
+      "retrieved": [
+        "OSHA3151.pdf p.42",
+        "29_CFR_1910.132_general_PPE_requirements.pdf p.2",
+        "OSHA3151.pdf p.9",
+        "OSHA3151.pdf p.44"
+      ]
     },
     {
       "query": "What are the OSHA general industry standards for employee hand protection under 1910.138?",
+      "style": "named",
       "expected_standard": "1910.138",
-      "retrieved_sources": [
-        "OSHA3132.pdf",
-        "OSHA3151.pdf",
-        "OSHA3151.pdf",
-        "OSHA3151.pdf"
-      ],
-      "hit": false
-    }
-  ],
-  "citation_details": [
-    {
-      "query": "What are the OSHA requirements for industrial protective helmets and head protection under 1910.135?",
-      "answer": "Under 29 CFR 1910.135, OSHA requires that employees working in areas where there is a possible danger of head injury from impact, or from falling or flying objects, or from electrical shock and burns, shall be protected by protective helmets. The employer must provide each employee with head protection that meets the specifications contained in any of the following consensus standards:\n\n- American National Standards Institute (ANSI) Z89.1-2009\n- American National Standards Institute (ANSI) Z89.1-2003\n- American National Standards Institute (ANSI) Z89.1-1997\n\nHead protection devices that the employer demonstrates are at least as effective as those constructed in accordance with one of the above consensus standards will also be deemed compliant. [29_CFR_1926.100.pdf p.1]",
-      "has_citation": true
+      "rank": 2,
+      "retrieved": [
+        "OSHA3132.pdf p.2",
+        "OSHA3151.pdf p.42",
+        "OSHA3151.pdf p.46",
+        "OSHA3151.pdf p.3"
+      ]
     },
     {
-      "query": "What eye and face protection standards apply to flying particle hazards under 1910.133?",
-      "answer": "Under 29 CFR 1910.133, when there is an exposure to eye or face hazards from flying particles, the employer must ensure that each affected employee uses appropriate eye or face protection. Additionally, if there is a hazard from flying objects, the employer must ensure that each affected employee uses eye protection that provides side protection. Detachable side protectors, such as clip-on or slide-on side shields, that meet the pertinent requirements of this section are acceptable [29_CFR_1910.133_eye_face.pdf p.1].",
-      "has_citation": true
+      "query": "Do workers need hard hats where tools or materials could fall on their heads?",
+      "style": "paraphrased",
+      "expected_standard": "1910.135",
+      "rank": null,
+      "retrieved": [
+        "OSHA3151.pdf p.20",
+        "OSHA3151.pdf p.18",
+        "OSHA3151.pdf p.20",
+        "OSHA3151.pdf p.18"
+      ]
+    },
+    {
+      "query": "When must employees wear safety glasses or face shields?",
+      "style": "paraphrased",
+      "expected_standard": "1910.133",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.133_eye_face.pdf p.1",
+        "OSHA3151.pdf p.12",
+        "OSHA3151.pdf p.14",
+        "OSHA3151.pdf p.12"
+      ]
+    },
+    {
+      "query": "When are safety shoes required for workers?",
+      "style": "paraphrased",
+      "expected_standard": "1910.136",
+      "rank": null,
+      "retrieved": [
+        "OSHA3151.pdf p.23",
+        "OSHA3151.pdf p.23",
+        "OSHA3151.pdf p.23",
+        "OSHA3151.pdf p.22"
+      ]
+    },
+    {
+      "query": "What must a written respirator program include, such as fit testing and medical evaluation?",
+      "style": "paraphrased",
+      "expected_standard": "1910.134",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.134.pdf p.17",
+        "29_CFR_1910.134.pdf p.17",
+        "29_CFR_1910.134.pdf p.17",
+        "29_CFR_1910.134.pdf p.10"
+      ]
+    },
+    {
+      "query": "What has to be on the entry permit before a worker goes into a tank or other confined space?",
+      "style": "paraphrased",
+      "expected_standard": "1910.146",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.146.pdf p.20",
+        "29_CFR_1910.146.pdf p.2",
+        "29_CFR_1910.146.pdf p.25",
+        "29_CFR_1910.146.pdf p.23"
+      ]
+    },
+    {
+      "query": "How must machines be shut off and locked out before maintenance work starts?",
+      "style": "paraphrased",
+      "expected_standard": "1910.147",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.147.pdf p.11",
+        "29_CFR_1910.147.pdf p.13",
+        "29_CFR_1910.147.pdf p.11",
+        "29_CFR_1910.147.pdf p.4"
+      ]
+    },
+    {
+      "query": "What does a process hazard analysis for highly hazardous chemicals involve?",
+      "style": "paraphrased",
+      "expected_standard": "1910.119",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.119.pdf p.21",
+        "OSHA3132.pdf p.11",
+        "29_CFR_1910.119.pdf p.3",
+        "OSHA3132.pdf p.13"
+      ]
+    },
+    {
+      "query": "Are hard hats required for employees on construction sites?",
+      "style": "paraphrased",
+      "expected_standard": "1926.100",
+      "rank": null,
+      "retrieved": [
+        "OSHA3151.pdf p.20",
+        "OSHA3151.pdf p.18",
+        "OSHA3151.pdf p.19",
+        "OSHA3151.pdf p.18"
+      ]
+    },
+    {
+      "query": "Does the employer have to assess the workplace for hazards before choosing protective equipment?",
+      "style": "paraphrased",
+      "expected_standard": "1910.132",
+      "rank": 1,
+      "retrieved": [
+        "29_CFR_1910.132_general_PPE_requirements.pdf p.1",
+        "OSHA3151.pdf p.5",
+        "OSHA3151.pdf p.3",
+        "OSHA3151.pdf p.9"
+      ]
+    },
+    {
+      "query": "When do workers need gloves to protect their hands from cuts, burns or chemicals?",
+      "style": "paraphrased",
+      "expected_standard": "1910.138",
+      "rank": null,
+      "retrieved": [
+        "OSHA3151.pdf p.24",
+        "OSHA3151.pdf p.27",
+        "OSHA3151.pdf p.25",
+        "OSHA3151.pdf p.31"
+      ]
     }
-  ]
+  ],
+  "answer_details": []
 }

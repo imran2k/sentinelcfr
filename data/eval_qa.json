@@ -1,42 +1,102 @@
 [
   {
     "query": "What are the OSHA requirements for industrial protective helmets and head protection under 1910.135?",
-    "expected_standard": "1910.135"
+    "expected_standard": "1910.135",
+    "style": "named"
   },
   {
     "query": "What eye and face protection standards apply to flying particle hazards under 1910.133?",
-    "expected_standard": "1910.133"
+    "expected_standard": "1910.133",
+    "style": "named"
   },
   {
     "query": "What standards govern protective footwear and safety shoes under 1910.136?",
-    "expected_standard": "1910.136"
+    "expected_standard": "1910.136",
+    "style": "named"
   },
   {
     "query": "What are the OSHA requirements for written respiratory protection programs under 1910.134?",
-    "expected_standard": "1910.134"
+    "expected_standard": "1910.134",
+    "style": "named"
   },
   {
     "query": "What are the entry permit procedures for permit-required confined spaces under 1910.146?",
-    "expected_standard": "1910.146"
+    "expected_standard": "1910.146",
+    "style": "named"
   },
   {
     "query": "What procedures govern the control of hazardous energy and lockout/tagout under 1910.147?",
-    "expected_standard": "1910.147"
+    "expected_standard": "1910.147",
+    "style": "named"
   },
   {
     "query": "What safety procedures are required for process safety management of highly hazardous chemicals under 1910.119?",
-    "expected_standard": "1910.119"
+    "expected_standard": "1910.119",
+    "style": "named"
   },
   {
     "query": "What are the head protection and protective helmet requirements in construction under 1926.100?",
-    "expected_standard": "1926.100"
+    "expected_standard": "1926.100",
+    "style": "named"
   },
   {
     "query": "What are the general requirements for employer PPE hazard assessment and provision under 1910.132?",
-    "expected_standard": "1910.132"
+    "expected_standard": "1910.132",
+    "style": "named"
   },
   {
     "query": "What are the OSHA general industry standards for employee hand protection under 1910.138?",
-    "expected_standard": "1910.138"
+    "expected_standard": "1910.138",
+    "style": "named"
+  },
+  {
+    "query": "Do workers need hard hats where tools or materials could fall on their heads?",
+    "expected_standard": "1910.135",
+    "style": "paraphrased"
+  },
+  {
+    "query": "When must employees wear safety glasses or face shields?",
+    "expected_standard": "1910.133",
+    "style": "paraphrased"
+  },
+  {
+    "query": "When are safety shoes required for workers?",
+    "expected_standard": "1910.136",
+    "style": "paraphrased"
+  },
+  {
+    "query": "What must a written respirator program include, such as fit testing and medical evaluation?",
+    "expected_standard": "1910.134",
+    "style": "paraphrased"
+  },
+  {
+    "query": "What has to be on the entry permit before a worker goes into a tank or other confined space?",
+    "expected_standard": "1910.146",
+    "style": "paraphrased"
+  },
+  {
+    "query": "How must machines be shut off and locked out before maintenance work starts?",
+    "expected_standard": "1910.147",
+    "style": "paraphrased"
+  },
+  {
+    "query": "What does a process hazard analysis for highly hazardous chemicals involve?",
+    "expected_standard": "1910.119",
+    "style": "paraphrased"
+  },
+  {
+    "query": "Are hard hats required for employees on construction sites?",
+    "expected_standard": "1926.100",
+    "style": "paraphrased"
+  },
+  {
+    "query": "Does the employer have to assess the workplace for hazards before choosing protective equipment?",
+    "expected_standard": "1910.132",
+    "style": "paraphrased"
+  },
+  {
+    "query": "When do workers need gloves to protect their hands from cuts, burns or chemicals?",
+    "expected_standard": "1910.138",
+    "style": "paraphrased"
   }
 ]
