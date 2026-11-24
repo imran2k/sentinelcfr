@@ -1,0 +1,11 @@
+# Unit tests and linting. Light on purpose: no PyTorch, YOLO or Chroma needed,
+# because the unit tests replace the models with fakes. Used by GitHub Actions.
+fastapi==0.165.0
+python-multipart==0.0.34
+httpx==0.28.1
+pillow==13.0.0
+pypdf==7.1.1
+openai==3.58.0
+python-dotenv==1.2.4
+pytest==9.2.0
+ruff==0.17.6
