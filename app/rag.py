@@ -1,176 +1,168 @@
 """
-SentinelCFR — Air-Gapped Regulatory Retrieval-Augmented Generation (RAG) Engine.
+Retrieval-augmented generation (RAG) over the local OSHA document set.
 
-Zero Runtime Egress Architecture:
-- Dense Embeddings: Loaded strictly from local disk (`models/all-MiniLM-L6-v2`) with
-  `local_files_only=True` and offline Hugging Face flags enforced.
-- Vector Persistence: Queries only local on-disk ChromaDB (`data/chroma`) with telemetry disabled.
-- LLM Inference: Connects strictly to local loopback Ollama daemon (`http://localhost:11434/v1`).
-- Maintenance vs. Runtime Decoupling: Document ingestion (`ingest()` / `python -m app.rag`) is a
-  dedicated maintenance-phase operation and is completely decoupled from runtime user inference.
+Two phases:
+- Maintenance (run once, or when documents change):  python -m app.rag
+  Reads the PDFs in docs/, splits them into chunks, embeds them with a local MiniLM model
+  and stores them in a local Chroma database (data/chroma).
+- Runtime (fully offline): retrieve() finds the most relevant chunks for a question and
+  ask() has the local LLM write an answer that cites them as [file p.N].
+
+The embedding model and the database are loaded on first use, not at import time, so the
+API starts quickly and the unit tests run without them.
 """
-import os
-import glob
+import argparse
+from functools import lru_cache
 from pathlib import Path
-from dotenv import load_dotenv
 
-# Enforce offline execution flags before importing Hugging Face / Chroma libraries
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
-
-ROOT_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT_DIR / ".env", override=True)
-
-import chromadb
-from chromadb.config import Settings
 from pypdf import PdfReader
-from sentence_transformers import SentenceTransformer
-from openai import OpenAI
 
-# 1. Local Dense Embedding Engine (Strictly local_files_only=True, zero external downloads)
-EMB_PATH = ROOT_DIR / "models" / "all-MiniLM-L6-v2"
-if not EMB_PATH.exists():
-    EMB_PATH = Path("models/all-MiniLM-L6-v2")
-if not EMB_PATH.exists():
-    raise FileNotFoundError(
-        f"Local embedding model not found at {EMB_PATH}. "
-        "Zero-egress constraint active: remote downloads are disabled."
-    )
+from app import config, grounding, llm
 
-EMB = SentenceTransformer(str(EMB_PATH), local_files_only=True)
-
-# 2. Local On-Disk Vector Store (data/chroma) with anonymized telemetry disabled
-CHROMA_PATH = ROOT_DIR / "data" / "chroma"
-CHROMA_PATH.mkdir(parents=True, exist_ok=True)
-COL = chromadb.PersistentClient(
-    path=str(CHROMA_PATH),
-    settings=Settings(anonymized_telemetry=False),
-).get_or_create_collection("safety_docs")
-
-# 3. Local Loopback LLM Client (Ollama on localhost:11434)
-llm = OpenAI(
-    base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
-    api_key=os.getenv("LLM_API_KEY", "ollama"),
-)
-MODEL = os.getenv("LLM_MODEL", "safety-qwen")
-
-
-def _chunks(text, size=800, overlap=150):
-    return [text[i:i + size] for i in range(0, len(text), size - overlap)]
-
-
-def _upsert_batch(ids, docs, metas, batch_size=64):
-    if not docs:
-        return
-    try:
-        embeddings = EMB.encode(docs, batch_size=batch_size, show_progress_bar=False).tolist()
-        COL.upsert(ids=ids, documents=docs, embeddings=embeddings, metadatas=metas)
-    except Exception as e:
-        print(f"Error encoding or upserting batch of size {len(docs)} to Chroma: {e}")
-        raise
-
-
-def ingest(folder="docs", batch_size=64):
-    """
-    Maintenance-Phase Document Ingestion (`python -m app.rag`).
-    Completely decoupled from runtime user inference. Reads local PDFs from `docs/`,
-    chunks text, encodes embeddings locally via MiniLM-L6-v2, and upserts into `data/chroma`.
-    """
-    target_folder = folder
-    if not glob.glob(f"{target_folder}/*.pdf") and (ROOT_DIR / folder).exists():
-        target_folder = str(ROOT_DIR / folder)
-    pdf_files = glob.glob(f"{target_folder}/*.pdf")
-    if not pdf_files:
-        print(f"No PDF files found in '{folder}'.")
-        return 0
-
-    batch_ids = []
-    batch_docs = []
-    batch_metas = []
-    total_ingested = 0
-
-    for path in pdf_files:
-        name = os.path.basename(path)
-        try:
-            reader = PdfReader(path)
-            for p, page in enumerate(reader.pages):
-                text = page.extract_text() or ""
-                for j, c in enumerate(_chunks(text)):
-                    c_clean = c.strip()
-                    if not c_clean:
-                        continue
-                    batch_ids.append(f"{name}-{p}-{j}")
-                    batch_docs.append(c)
-                    batch_metas.append({"source": name, "page": p + 1})
-
-                    if len(batch_docs) >= batch_size:
-                        _upsert_batch(batch_ids, batch_docs, batch_metas, batch_size)
-                        total_ingested += len(batch_docs)
-                        batch_ids.clear()
-                        batch_docs.clear()
-                        batch_metas.clear()
-        except Exception as e:
-            print(f"Error processing PDF '{path}': {e}")
-
-    if batch_docs:
-        _upsert_batch(batch_ids, batch_docs, batch_metas, batch_size)
-        total_ingested += len(batch_docs)
-        batch_ids.clear()
-        batch_docs.clear()
-        batch_metas.clear()
-
-    return total_ingested
-
-
-def retrieve(q, k=4):
-    """Query local on-disk ChromaDB collection (`data/chroma`). Never performs external HTTP calls."""
-    total = COL.count()
-    if total == 0:
-        return []
-    n_results = min(k, total)
-    r = COL.query(query_embeddings=[EMB.encode(q).tolist()], n_results=n_results)
-    if not r["documents"] or not r["documents"][0]:
-        return []
-    return list(zip(r["documents"][0], r["metadatas"][0]))
-
+COLLECTION_NAME = "safety_docs"
 
 SYSTEM_PROMPT = (
-    "You are SentinelCFR, an Air-Gapped Industrial Safety & Regulatory Compliance Assistant.\n"
-    "Answer strictly from the provided local safety documentation context while addressing dual user needs:\n"
-    "1. Regulatory Precision: Always quote exact OSHA standard numbers (e.g., 29 CFR 1910.135) present in the context "
-    "and cite exact document sources in the format [file p.N].\n"
-    "2. Concept Explanation: If a worker asks for clarification or an explanation (e.g., 'why is this hazardous?', "
-    "'explain simply'), provide a clear, practical workplace safety explanation grounded in the context, followed by "
-    "the formal legal reference and [file p.N] citation.\n"
-    "3. Grounding: Maintain strict hallucination guardrails—never invent standard numbers or citations not present in "
-    "the context. If a user asks a question not covered by the indexed documents in docs/, state clearly that the "
-    "required documents are not present in the local index."
+    "You are SentinelCFR, an offline industrial safety assistant.\n"
+    "Answer only from the context below, which comes from the local OSHA documents.\n"
+    "1. Precision: quote the exact OSHA standard numbers found in the context (for example 29 CFR 1910.135) "
+    "and cite each fact with its source in the format [file p.N].\n"
+    "2. Clarity: when the user asks why something is hazardous or asks for a simple explanation, give a short, "
+    "practical explanation grounded in the context, followed by the legal reference and citation.\n"
+    "3. Grounding: never invent standard numbers or citations that are not in the context. If the context does "
+    "not cover the question, say that the required document is not in the local index."
 )
 
 
-def ask(q):
-    """Runtime inference against local ChromaDB and loopback Ollama LLM. Zero external network egress."""
-    hits = retrieve(q)
+# ---------------------------------------------------------------- loading (lazy)
+
+@lru_cache(maxsize=1)
+def get_embedder():
+    """Load the sentence-embedding model from disk (never from the internet)."""
+    if not config.EMBEDDING_MODEL_DIR.exists():
+        raise FileNotFoundError(
+            f"Embedding model not found at {config.EMBEDDING_MODEL_DIR}. "
+            "Run `python scripts/download_models.py` once (needs internet); after that everything runs offline."
+        )
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(str(config.EMBEDDING_MODEL_DIR), local_files_only=True)
+
+
+@lru_cache(maxsize=1)
+def get_collection():
+    """Open (or create) the local Chroma collection that holds the document chunks."""
+    import chromadb
+    from chromadb.config import Settings
+
+    config.CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+    client = chromadb.PersistentClient(path=str(config.CHROMA_DIR), settings=Settings(anonymized_telemetry=False))
+    return client.get_or_create_collection(COLLECTION_NAME)
+
+
+# ---------------------------------------------------------------- ingestion (maintenance phase)
+
+def split_into_chunks(text: str, size: int = config.CHUNK_SIZE, overlap: int = config.CHUNK_OVERLAP) -> list[str]:
+    """Cut text into overlapping windows so a sentence on a chunk border is not lost."""
+    step = size - overlap
+    return [text[i:i + size] for i in range(0, len(text), step)]
+
+
+def _store(ids: list[str], docs: list[str], metas: list[dict]) -> None:
+    embeddings = get_embedder().encode(docs, batch_size=64, show_progress_bar=False).tolist()
+    get_collection().upsert(ids=ids, documents=docs, embeddings=embeddings, metadatas=metas)
+
+
+def ingest(folder: Path = config.DOCS_DIR, batch_size: int = 64) -> int:
+    """Index every PDF in `folder`. Returns the number of chunks written."""
+    pdf_files = sorted(Path(folder).glob("*.pdf"))
+    if not pdf_files:
+        print(f"No PDF files found in {folder}.")
+        return 0
+
+    ids, docs, metas = [], [], []
+    total = 0
+    for path in pdf_files:
+        try:
+            reader = PdfReader(path)
+        except Exception as err:  # a broken PDF should not stop the others
+            print(f"Skipping {path.name}: {err}")
+            continue
+        for page_number, page in enumerate(reader.pages, start=1):
+            for j, chunk in enumerate(split_into_chunks(page.extract_text() or "")):
+                chunk = chunk.strip()
+                if not chunk:
+                    continue
+                ids.append(f"{path.name}-{page_number}-{j}")
+                docs.append(chunk)
+                metas.append({"source": path.name, "page": page_number})
+                if len(docs) >= batch_size:
+                    _store(ids, docs, metas)
+                    total += len(docs)
+                    ids, docs, metas = [], [], []
+    if docs:
+        _store(ids, docs, metas)
+        total += len(docs)
+    return total
+
+
+def reset_index() -> None:
+    """Delete every stored chunk, for a clean re-index after changing chunk settings."""
+    collection = get_collection()
+    existing = collection.get(include=[])["ids"]
+    if existing:
+        collection.delete(ids=existing)
+
+
+# ---------------------------------------------------------------- runtime
+
+def retrieve(query: str, k: int = config.TOP_K) -> list[tuple[str, dict]]:
+    """Return the k most similar chunks as (text, {"source", "page"}) pairs."""
+    collection = get_collection()
+    if collection.count() == 0:
+        return []
+    result = collection.query(
+        query_embeddings=[get_embedder().encode(query).tolist()],
+        n_results=min(k, collection.count()),
+    )
+    if not result["documents"] or not result["documents"][0]:
+        return []
+    return list(zip(result["documents"][0], result["metadatas"][0], strict=True))
+
+
+def ask(question: str) -> dict:
+    """Answer a question from the local documents, with citations and grounding checks."""
+    hits = retrieve(question)
     if not hits:
-        return {"answer": "No safety documentation is currently indexed in the local knowledge base.", "sources": []}
-    ctx = "\n\n".join(f"[{m['source']} p.{m['page']}] {d}" for d, m in hits)
-    msgs = [
+        return {
+            "answer": "No safety documents are indexed yet. Run `python -m app.rag` first.",
+            "sources": [],
+            "citations": {"valid": [], "invalid": []},
+            "unsupported_cfr": [],
+        }
+
+    context = "\n\n".join(f"[{meta['source']} p.{meta['page']}] {text}" for text, meta in hits)
+    messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Context:\n{ctx}\n\nQuestion: {q}"}
+        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
     ]
-    try:
-        out = llm.chat.completions.create(model=MODEL, messages=msgs, temperature=0)
-    except Exception as e:
-        if "not found" in str(e).lower():
-            fallback_model = "safety-qwen" if MODEL != "safety-qwen" else "qwen2.5:7b"
-            out = llm.chat.completions.create(model=fallback_model, messages=msgs, temperature=0)
-        else:
-            raise
-    return {"answer": out.choices[0].message.content, "sources": [m for _, m in hits]}
+    answer = llm.chat(messages, temperature=0).choices[0].message.content or ""
+
+    sources = [{"source": meta["source"], "page": meta["page"]} for _, meta in hits]
+    source_texts = [text for text, _ in hits] + [s["source"] for s in sources]
+    return {
+        "answer": answer,
+        "sources": sources,
+        "citations": grounding.check_citations(answer, sources),
+        "unsupported_cfr": grounding.unsupported_cfr_numbers(answer, source_texts),
+    }
 
 
 if __name__ == "__main__":
-    print(f"Starting maintenance-phase PDF ingestion from docs/ (current collection count: {COL.count()})...")
-    count = ingest()
-    print(f"Ingestion complete. Total indexed chunks: {COL.count()} (ingested in this run: {count}).")
+    parser = argparse.ArgumentParser(description="Index the PDFs in docs/ into the local vector database.")
+    parser.add_argument("--reset", action="store_true", help="delete existing chunks before indexing")
+    args = parser.parse_args()
+    if args.reset:
+        reset_index()
+    print(f"Indexing PDFs from {config.DOCS_DIR} (chunks already stored: {get_collection().count()}) ...")
+    written = ingest()
+    print(f"Done. Chunks written this run: {written}. Total chunks stored: {get_collection().count()}.")
