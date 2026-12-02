@@ -1,84 +1,110 @@
+"""
+Measure how well SentinelCFR finds and cites the right OSHA rules.
+
+    python eval_rag.py                 # retrieval + answer checks (needs Ollama)
+    python eval_rag.py --skip-answers  # retrieval only (no LLM needed)
+
+Questions live in data/eval_qa.json. Each has the standard that should be found and a style:
+    "named"        the question names the standard (easy: the number itself helps the search)
+    "paraphrased"  plain-language question with no standard number (closer to real use)
+
+Retrieval metrics (per style and overall):
+    hit@1, hit@k  share of questions where a top-1 / top-k chunk contains the expected standard,
+                  either in its file name or in its text
+    MRR           mean reciprocal rank of the first relevant chunk (1.0 = always first)
+
+Answer metrics (questions answered by the local LLM):
+    cited          share of answers with at least one [file p.N] citation
+    valid_cites    share of answers whose every citation points at a retrieved page
+    unsupported    share of answers that mention a standard number missing from the retrieved text
+"""
+import argparse
 import json
-import re
+from datetime import date
 from pathlib import Path
-from app import rag
+
+from app import config, grounding, rag
 
 ROOT_DIR = Path(__file__).resolve().parent
 QA_FILE = ROOT_DIR / "data" / "eval_qa.json"
 RESULTS_FILE = ROOT_DIR / "data" / "eval_results.json"
 
-def evaluate():
-    if not QA_FILE.exists():
-        raise FileNotFoundError(f"Benchmark file {QA_FILE} not found.")
 
-    with open(QA_FILE, "r", encoding="utf-8") as f:
-        eval_data = json.load(f)
+def first_relevant_rank(expected: str, hits: list[tuple[str, dict]]) -> int | None:
+    """1-based rank of the first chunk that contains the expected standard, or None."""
+    for rank, (text, meta) in enumerate(hits, start=1):
+        if expected in grounding.cfr_numbers(meta["source"]) or expected in grounding.cfr_numbers(text):
+            return rank
+    return None
 
-    # 1. Retrieval Precision Test (all 10 questions)
-    retrieval_results = []
-    hits_count = 0
 
-    print(f"Running retrieval test on {len(eval_data)} queries...")
-    for item in eval_data:
-        q = item["query"]
-        expected = item["expected_standard"]
-        retrieved = rag.retrieve(q, k=4)
-        sources = [m.get("source", "") for _, m in retrieved]
-        is_hit = any(expected in src for src in sources)
-        if is_hit:
-            hits_count += 1
-        retrieval_results.append({
-            "query": q,
-            "expected_standard": expected,
-            "retrieved_sources": sources,
-            "hit": is_hit
-        })
-
-    retrieval_precision = round(hits_count / len(eval_data), 4)
-
-    # 2. Citation & Answer Test (first 2 queries)
-    citation_results = []
-    citation_hits = 0
-    evaluated_queries = eval_data[:2]
-
-    print(f"Running citation & answer test on {len(evaluated_queries)} queries against local Ollama...")
-    for item in evaluated_queries:
-        q = item["query"]
-        ans_obj = rag.ask(q)
-        ans_text = ans_obj.get("answer", "") if isinstance(ans_obj, dict) else str(ans_obj)
-        has_citation = bool(re.search(r"\[[^\]]*(?:p\.\s*\d+|29_CFR|OSHA|CFR)[^\]]*\]", ans_text, re.IGNORECASE)) or bool(re.search(r"\[.+?\]", ans_text))
-        if has_citation:
-            citation_hits += 1
-        citation_results.append({
-            "query": q,
-            "answer": ans_text,
-            "has_citation": has_citation
-        })
-
-    citation_rate = round(citation_hits / len(evaluated_queries), 4) if evaluated_queries else 0.0
-
-    summary = {
-        "total_queries": len(eval_data),
-        "retrieval_hits": hits_count,
-        "retrieval_precision": retrieval_precision,
-        "retrieval_precision_pct": round(retrieval_precision * 100, 2),
-        "citation_evaluated_count": len(evaluated_queries),
-        "citation_hits": citation_hits,
-        "citation_rate": citation_rate,
-        "citation_rate_pct": round(citation_rate * 100, 2),
-        "retrieval_details": retrieval_results,
-        "citation_details": citation_results
+def summarise(rows: list[dict], k: int) -> dict:
+    n = len(rows)
+    ranks = [r["rank"] for r in rows]
+    return {
+        "questions": n,
+        "hit@1": round(sum(r == 1 for r in ranks) / n, 3),
+        f"hit@{k}": round(sum(r is not None for r in ranks) / n, 3),
+        "mrr": round(sum(1 / r for r in ranks if r) / n, 3),
     }
 
-    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(RESULTS_FILE, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
 
-    print("\n=== Evaluation Results Summary ===")
-    print(f"Retrieval Precision: {summary['retrieval_precision_pct']}% ({hits_count}/{len(eval_data)})")
-    print(f"Citation Rate: {summary['citation_rate_pct']}% ({citation_hits}/{len(evaluated_queries)})")
-    print(f"Saved evaluation metrics to {RESULTS_FILE}")
+def evaluate(k: int, skip_answers: bool) -> dict:
+    questions = json.loads(QA_FILE.read_text(encoding="utf-8"))
+
+    retrieval = []
+    for item in questions:
+        hits = rag.retrieve(item["query"], k=k)
+        retrieval.append({
+            "query": item["query"],
+            "style": item.get("style", "named"),
+            "expected_standard": item["expected_standard"],
+            "rank": first_relevant_rank(item["expected_standard"], hits),
+            "retrieved": [f"{m['source']} p.{m['page']}" for _, m in hits],
+        })
+
+    styles = sorted({r["style"] for r in retrieval})
+    summary = {
+        "date": date.today().isoformat(),
+        "embedding_model": config.EMBEDDING_MODEL_DIR.name,
+        "chunks_indexed": rag.get_collection().count(),
+        "k": k,
+        "retrieval": {"overall": summarise(retrieval, k),
+                      **{s: summarise([r for r in retrieval if r["style"] == s], k) for s in styles}},
+        "answers": None,
+    }
+
+    answers = []
+    if not skip_answers:
+        for item in questions:
+            result = rag.ask(item["query"])
+            cites = result["citations"]
+            answers.append({
+                "query": item["query"],
+                "answer": result["answer"],
+                "cited": bool(cites["valid"] or cites["invalid"]),
+                "all_cites_valid": bool(cites["valid"]) and not cites["invalid"],
+                "unsupported_cfr": result["unsupported_cfr"],
+            })
+        n = len(answers)
+        summary["answers"] = {
+            "llm_model": config.LLM_MODEL,
+            "questions": n,
+            "cited": round(sum(a["cited"] for a in answers) / n, 3),
+            "valid_cites": round(sum(a["all_cites_valid"] for a in answers) / n, 3),
+            "unsupported": round(sum(bool(a["unsupported_cfr"]) for a in answers) / n, 3),
+        }
+
+    RESULTS_FILE.write_text(json.dumps({**summary, "retrieval_details": retrieval, "answer_details": answers},
+                                       indent=2), encoding="utf-8")
     return summary
 
+
 if __name__ == "__main__":
-    evaluate()
+    parser = argparse.ArgumentParser(description="Evaluate SentinelCFR retrieval and answers.")
+    parser.add_argument("--k", type=int, default=config.TOP_K, help="chunks retrieved per question")
+    parser.add_argument("--skip-answers", action="store_true", help="only test retrieval (no LLM needed)")
+    args = parser.parse_args()
+    result = evaluate(args.k, args.skip_answers)
+    print(json.dumps({key: result[key] for key in ("retrieval", "answers")}, indent=2))
+    print(f"Details saved to {RESULTS_FILE}")

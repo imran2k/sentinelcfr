@@ -1,98 +1,89 @@
-import sys
-import os
+"""
+SentinelCFR launcher.
+
+    python demo.py --check   run a health check and exit
+    python demo.py --ui      start the Gradio dashboard (port 7860)
+    python demo.py --api     start the REST API (port 8000)
+"""
 import argparse
+import sys
 
 
-def run_diagnostics():
-    print("=" * 60)
-    print(" SentinelCFR Air-Gapped System Diagnostics & Health Check")
-    print("=" * 60)
+def run_diagnostics() -> None:
+    """Check each part of the system and say exactly what is missing."""
+    from app import config, llm, rag
 
-    # 1. RAG & Vector Store Module
-    print("\n[1/2] Checking RAG & Vector Store Module...")
+    problems = 0
+    print("SentinelCFR health check\n")
+
     try:
-        from app import rag
-        chunk_count = rag.COL.count()
-        print("  [OK] MiniLM embedding model loaded locally (local_files_only=True).")
-        print(f"  [OK] Chroma collection ('safety_docs') chunk count: {chunk_count}")
+        rag.get_embedder()
+        print(f"[OK]   Embedding model loaded from {config.EMBEDDING_MODEL_DIR}")
+    except Exception as err:
+        problems += 1
+        print(f"[FAIL] Embedding model: {err}")
 
-        # Test Ollama LLM connectivity
-        base_url = str(rag.llm.base_url)
-        print(f"  [..] Testing Ollama connectivity at {base_url}...")
-        try:
-            models_response = rag.llm.models.list()
-            available_models = [m.id for m in models_response.data]
-            model_found = any(rag.MODEL in m for m in available_models)
-            print("  [OK] Ollama is reachable.")
-            if model_found:
-                print(f"  [OK] Target model '{rag.MODEL}' is registered and ready.")
-            else:
-                print(f"  [WARN] Target model '{rag.MODEL}' not found in Ollama list: {available_models}")
-        except Exception as err:
-            print(f"  [WARN] Could not connect to Ollama endpoint ({base_url}): {err}")
-    except Exception as e:
-        print(f"  [FAIL] RAG module check failed: {e}")
-        sys.exit(1)
-
-    # 2. Agent Module
-    print("\n[2/2] Checking Compliance Agent Module...")
     try:
-        from app import agent
-        print("  [OK] Agent module loaded successfully.")
-        print(f"  [OK] Target agent model: {agent.MODEL}")
-        print(f"  [OK] Registered agent tools: {[t['function']['name'] for t in agent.TOOLS]}")
-    except Exception as e:
-        print(f"  [FAIL] Agent module check failed: {e}")
-        sys.exit(1)
+        count = rag.get_collection().count()
+        status = "[OK]  " if count else "[WARN]"
+        hint = "" if count else " -> run `python -m app.rag` to index docs/"
+        print(f"{status} Vector index: {count} chunks{hint}")
+    except Exception as err:
+        problems += 1
+        print(f"[FAIL] Vector index: {err}")
 
-    print("\n" + "=" * 60)
-    print(" SentinelCFR Diagnostics completed successfully.")
-    print("=" * 60)
-    sys.exit(0)
+    if config.YOLO_MODEL_PATH.is_file():
+        print(f"[OK]   PPE model found at {config.YOLO_MODEL_PATH}")
+    else:
+        print(f"[WARN] PPE model not found at {config.YOLO_MODEL_PATH} (photo checks will not work)")
+
+    try:
+        names = [m.id for m in llm.get_client().models.list().data]
+        print(f"[OK]   Ollama reachable at {config.LLM_BASE_URL}")
+        wanted = [config.LLM_MODEL, config.LLM_FALLBACK_MODEL]
+        found = [w for w in wanted if any(name.startswith(w) for name in names)]
+        if found:
+            print(f"[OK]   LLM model available: {found[0]}")
+        else:
+            print(f"[WARN] Neither {wanted[0]} nor {wanted[1]} is installed. "
+                  "Run `ollama create safety-qwen -f Modelfile`")
+    except Exception as err:
+        print(f"[WARN] Ollama not reachable at {config.LLM_BASE_URL}: {err}")
+
+    print("\nAll required parts are working." if not problems else f"\n{problems} required part(s) failed.")
+    sys.exit(1 if problems else 0)
 
 
-def run_ui(host="0.0.0.0", port=7860):
-    print(f"Starting SentinelCFR Gradio UI on http://{host}:{port} ...")
-    from app.rules import demo
+def run_ui(host: str, port: int) -> None:
+    from app.ui import demo
+
     demo.launch(server_name=host, server_port=port)
 
 
-def run_api(host="0.0.0.0", port=8000):
-    print(f"Starting SentinelCFR FastAPI server on http://{host}:{port} ...")
+def run_api(host: str, port: int) -> None:
     import uvicorn
-    uvicorn.run("app.main:app", host=host, port=port, reload=False)
+
+    uvicorn.run("app.main:app", host=host, port=port)
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="SentinelCFR - Air-Gapped Industrial Safety Regulatory Engine Launcher",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  python demo.py --check       Run SentinelCFR system diagnostics and exit
-  python demo.py --ui          Launch the SentinelCFR Gradio web interface
-  python demo.py --api         Launch the SentinelCFR FastAPI production REST API
-        """
-    )
-    parser.add_argument("--check", action="store_true", help="Run non-blocking diagnostics and system health check")
-    parser.add_argument("--ui", action="store_true", help="Start the SentinelCFR Gradio web interface (default port 7860)")
-    parser.add_argument("--api", action="store_true", help="Start the SentinelCFR FastAPI REST server via uvicorn (default port 8000)")
-    parser.add_argument("--host", type=str, default="0.0.0.0", help="Host interface to bind to (default: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=None, help="Port to bind to (default: 7860 for UI, 8000 for API)")
-
+def main() -> None:
+    parser = argparse.ArgumentParser(description="SentinelCFR launcher")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="run a health check and exit")
+    mode.add_argument("--ui", action="store_true", help="start the Gradio dashboard (default port 7860)")
+    mode.add_argument("--api", action="store_true", help="start the REST API (default port 8000)")
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 = whole network)")
+    parser.add_argument("--port", type=int, default=None, help="port (default 7860 for --ui, 8000 for --api)")
     args = parser.parse_args()
 
     if args.check:
         run_diagnostics()
     elif args.ui:
-        port = args.port or 7860
-        run_ui(host=args.host, port=port)
+        run_ui(args.host, args.port or 7860)
     elif args.api:
-        port = args.port or 8000
-        run_api(host=args.host, port=port)
+        run_api(args.host, args.port or 8000)
     else:
         parser.print_help()
-        sys.exit(0)
 
 
 if __name__ == "__main__":

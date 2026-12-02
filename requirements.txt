@@ -1,20 +1,21 @@
-# Web & API Framework
-fastapi
-uvicorn
-python-multipart
-gradio
+# Runtime dependencies (tested with Python 3.11).
+# PyTorch is installed automatically by ultralytics / sentence-transformers.
+# For NVIDIA GPU support, install the matching torch build first: https://pytorch.org/get-started/locally/
 
-# Vision & Image Processing
-ultralytics
-pillow
-opencv-python-headless
+# API and dashboard
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+gradio==6.32.0
 
-# Vector Store & RAG
-chromadb
-sentence-transformers
-pypdf
-openai
-python-dotenv
+# Vision
+ultralytics==8.4.218
+pillow==13.0.0
 
-# Testing & Verification
-pytest
+# Retrieval and LLM
+chromadb==1.5.9
+sentence-transformers==6.3.0
+huggingface-hub==2.4.0
+pypdf==7.1.1
+openai==3.58.0
+python-dotenv==1.2.4
